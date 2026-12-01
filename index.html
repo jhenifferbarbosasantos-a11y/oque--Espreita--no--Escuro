@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>O Que Espreita no Escuro</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #050606;
+    color: white;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+    user-select: none;
+}
+
+#game {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    background: #101313;
+    cursor: crosshair;
+}
+
+#hud {
+    position: fixed;
+    top: 15px;
+    left: 15px;
+    z-index: 2;
+    background: #000b;
+    padding: 15px;
+    border: 1px solid #555;
+    border-radius: 8px;
+    min-width: 190px;
+    pointer-events: none;
+}
+
+.bar {
+    height: 10px;
+    width: 160px;
+    background: #333;
+    margin: 5px 0 12px;
+    border-radius: 5px;
+    overflow: hidden;
+}
+
+.fill {
+    height: 100%;
+    width: 100%;
+    transition: width .2s;
+}
+
+#battery { background: #d6c66b; }
+#sanity { background: #8b3434; }
+
+#message {
+    position: fixed;
+    bottom: 25px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #000c;
+    padding: 12px 22px;
+    border: 1px solid #555;
+    text-align: center;
+    border-radius: 5px;
+    z-index: 3;
+    min-width: 250px;
+    pointer-events: none;
+}
+
+#screen {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.94);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 20px;
+    z-index: 10;
+}
+
+#screen h1 {
+    font-size: clamp(30px, 6vw, 65px);
+    color: #a52c2c;
+    text-shadow: 0 0 20px #700;
+}
+
+#screen p {
+    max-width: 550px;
+    line-height: 1.7;
+    color: #ccc;
+}
+
+button {
+    padding: 14px 35px;
+    margin-top: 15px;
+    background: #791e1e;
+    color: white;
+    border: 1px solid #a44;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #a32c2c;
+}
+
+#objective {
+    color: #d3c48a;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game" width="900" height="600"></canvas>
+
+<div id="hud">
+    <strong>O QUE ESPREITA NO ESCURO</strong>
+    <p>Bateria</p>
+    <div class="bar"><div id="battery" class="fill"></div></div>
+    <p>Sanidade</p>
+    <div class="bar"><div id="sanity" class="fill"></div></div>
+    <p id="objective">Pistas: 0/3</p>
+    <small id="lightStatus">Lanterna ligada</small>
+</div>
+
+<div id="message">Encontre as pistas. Não confie nas sombras.</div>
+
+<div id="screen">
+    <h1>O QUE ESPREITA NO ESCURO</h1>
+    <p>
+        Você acordou em uma casa abandonada.
+        Existem três pistas escondidas pelo local.
+        Encontre-as e descubra uma maneira de escapar.
+        Mas cuidado: alguma coisa está observando você.
+    </p>
+
+    <p>
+        <b>WASD:</b> movimentar<br>
+        <b>MOUSE:</b> direcionar a lanterna<br>
+        <b>F:</b> ligar/desligar lanterna<br>
+        <b>E:</b> interagir<br>
+        <b>SHIFT:</b> correr
+    </p>
+
+    <button id="startButton">INICIAR JOGO</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const batteryBar = document.getElementById("battery");
+const sanityBar = document.getElementById("sanity");
+const objective = document.getElementById("objective");
+const lightStatus = document.getElementById("lightStatus");
+const message = document.getElementById("message");
+const screen = document.getElementById("screen");
+
+const W = canvas.width;
+const H = canvas.height;
+
+// Canvas auxiliar criado uma única vez para melhor desempenho
+const darknessOverlay = document.createElement("canvas");
+darknessOverlay.width = W;
+darknessOverlay.height = H;
+const octx = darknessOverlay.getContext("2d");
+
+let gameRunning = false;
+let keys = {};
+let mouse = {x: 450, y: 300};
+let collected = 0;
+let battery = 100;
+let sanity = 100;
+let flashlight = true;
+let gameTime = 0;
+
+const player = {
+    x: 100,
+    y: 100,
+    radius: 12,
+    speed: 2.4
+};
+
+const monster = {
+    x: 790,
+    y: 490,
+    radius: 17,
+    speed: 0.9
+};
+
+const walls = [
+    {x:180,y:0,w:20,h:180},
+    {x:180,y:270,w:20,h:330},
+    {x:350,y:100,w:20,h:300},
+    {x:350,y:480,w:20,h:120},
+    {x:520,y:0,w:20,h:230},
+    {x:520,y:320,w:20,h:280},
+    {x:680,y:130,w:20,h:340},
+    {x:180,y:180,w:170,h:20},
+    {x:370,y:400,w:150,h:20},
+    {x:540,y:230,w:140,h:20}
+];
+
+let clues = [
+    {x:280,y:90,found:false},
+    {x:450,y:500,found:false},
+    {x:770,y:90,found:false}
+];
+
+const exit = {
+    x: 850,
+    y: 550,
+    radius: 25
+};
+
+function resetGame() {
+    player.x = 100;
+    player.y = 100;
+
+    monster.x = 790;
+    monster.y = 490;
+
+    battery = 100;
+    sanity = 100;
+    collected = 0;
+    flashlight = true;
+    gameTime = 0;
+    keys = {};
+
+    clues.forEach(c => c.found = false);
+
+    updateHUD();
+}
+
+function updateHUD() {
+    batteryBar.style.width = battery + "%";
+    sanityBar.style.width = sanity + "%";
+
+    objective.innerText = "Pistas: " + collected + "/3";
+
+    lightStatus.innerText = flashlight && battery > 0
+        ? "Lanterna ligada"
+        : "Lanterna desligada";
+}
+
+function showMessage(text) {
+    message.innerText = text;
+}
+
+function distance(a,b) {
+    return Math.hypot(a.x-b.x,a.y-b.y);
+}
+
+function collides(x,y,r) {
+    if (x-r < 10 || x+r > W-10 || y-r < 10 || y+r > H-10) {
+        return true;
+    }
+
+    return walls.some(w =>
+        x+r > w.x &&
+        x-r < w.x+w.w &&
+        y+r > w.y &&
+        y-r < w.y+w.h
+    );
+}
+
+function moveEntity(entity, dx, dy) {
+    let movedX = false;
+    let movedY = false;
+
+    if (!collides(entity.x+dx, entity.y, entity.radius)) {
+        entity.x += dx;
+        movedX = true;
+    }
+
+    if (!collides(entity.x, entity.y+dy, entity.radius)) {
+        entity.y += dy;
+        movedY = true;
+    }
+
+    return { movedX, movedY };
+}
+
+function startGame() {
+    resetGame();
+    gameRunning = true;
+    screen.style.display = "none";
+    showMessage("Encontre as três pistas.");
+    requestAnimationFrame(loop);
+}
+
+document.getElementById("startButton").onclick = startGame;
+
+document.addEventListener("keydown", e => {
+    keys[e.key.toLowerCase()] = true;
+
+    if (e.key.toLowerCase() === "f" && gameRunning) {
+        flashlight = !flashlight && battery > 0;
+        updateHUD();
+    }
+
+    if (e.key.toLowerCase() === "e" && gameRunning) {
+        interact();
+    }
+});
+
+document.addEventListener("keyup", e => {
+    keys[e.key.toLowerCase()] = false;
+});
+
+canvas.addEventListener("mousemove", e => {
+    const rect = canvas.getBoundingClientRect();
+
+    mouse.x = (e.clientX - rect.left) * W / rect.width;
+    mouse.y = (e.clientY - rect.top) * H / rect.height;
+});
+
+function interact() {
+    for (let clue of clues) {
+        if (!clue.found && distance(player, clue) < 45) {
+            clue.found = true;
+            collected++;
+
+            showMessage("Você encontrou uma pista misteriosa...");
+
+            if (collected === 3) {
+                showMessage("Todas as pistas encontradas! Encontre a saída.");
+            }
+
+            updateHUD();
+            return;
+        }
+    }
+
+    if (distance(player, exit) < 55) {
+        if (collected >= 3) {
+            winGame();
+        } else {
+            showMessage("A saída está trancada. Encontre as 3 pistas!");
+        }
+
+        return;
+    }
+
+    showMessage("Não há nada para interagir aqui.");
+}
+
+function winGame() {
+    gameRunning = false;
+
+    screen.style.display = "flex";
+    screen.innerHTML = `
+        <h1>VOCÊ ESCAPOU</h1>
+        <p>
+            Você encontrou as pistas e conseguiu sair da casa.
+            Mas, ao olhar para trás, percebeu uma silhueta
+            parada na janela.
+        </p>
+        <p>Será que você realmente escapou?</p>
+        <button id="restartBtn">JOGAR NOVAMENTE</button>
+    `;
+    document.getElementById("restartBtn").onclick = startGame;
+}
+
+function loseGame() {
+    gameRunning = false;
+
+    screen.style.display = "flex";
+    screen.innerHTML = `
+        <h1>O OBSERVADOR ENCONTROU VOCÊ</h1>
+        <p>
+            A escuridão tomou conta da casa.
+            Sua investigação terminou.
+        </p>
+        <button id="restartBtn">TENTAR NOVAMENTE</button>
+    `;
+    document.getElementById("restartBtn").onclick = startGame;
+}
+
+function update() {
+    gameTime++;
+
+    let dx = 0;
+    let dy = 0;
+
+    let speed = keys["shift"] ? 3.8 : player.speed;
+
+    if (keys["w"] || keys["arrowup"]) dy--;
+    if (keys["s"] || keys["arrowdown"]) dy++;
+    if (keys["a"] || keys["arrowleft"]) dx--;
+    if (keys["d"] || keys["arrowright"]) dx++;
+
+    const length = Math.hypot(dx,dy);
+
+    if (length > 0) {
+        dx = dx/length*speed;
+        dy = dy/length*speed;
+
+        moveEntity(player,dx,dy);
+    }
+
+    // Bateria da lanterna
+    if (flashlight && battery > 0) {
+        battery -= 0.025;
+
+        if (battery <= 0) {
+            battery = 0;
+            flashlight = false;
+            showMessage("A bateria da lanterna acabou!");
+        }
+    }
+
+    // Sanidade
+    if (!flashlight) {
+        sanity -= 0.045;
+    } else {
+        sanity -= 0.008;
+    }
+
+    if (sanity < 0) sanity = 0;
+
+    // O Observador segue o jogador e contorna paredes
+    let mx = player.x - monster.x;
+    let my = player.y - monster.y;
+    let md = Math.hypot(mx,my);
+
+    let monsterSpeed = monster.speed;
+
+    if (battery <= 0 || sanity < 35) {
+        monsterSpeed = 1.3;
+    }
+
+    if (md > 0) {
+        const vx = (mx / md) * monsterSpeed;
+        const vy = (my / md) * monsterSpeed;
+        const result = moveEntity(monster, vx, vy);
+
+        // Desvia caso bata em uma parede
+        if (!result.movedX && Math.abs(vy) < monsterSpeed * 0.5) {
+            moveEntity(monster, 0, monster.y < H / 2 ? monsterSpeed : -monsterSpeed);
+        }
+        if (!result.movedY && Math.abs(vx) < monsterSpeed * 0.5) {
+            moveEntity(monster, monster.x < W / 2 ? monsterSpeed : -monsterSpeed, 0);
+        }
+    }
+
+    // A proximidade da entidade aumenta o pânico
+    if (md < 170) {
+        sanity -= 0.035;
+    }
+
+    // Derrota
+    if (distance(player,monster) < player.radius + monster.radius) {
+        loseGame();
+        return;
+    }
+
+    updateHUD();
+}
+
+function drawWorld() {
+    ctx.fillStyle = "#252522";
+    ctx.fillRect(0,0,W,H);
+
+    // Chão
+    ctx.fillStyle = "#34332e";
+    ctx.fillRect(10,10,W-20,H-20);
+
+    // Paredes
+    for (let wall of walls) {
+        ctx.fillStyle = "#090a0a";
+        ctx.fillRect(wall.x,wall.y,wall.w,wall.h);
+
+        ctx.strokeStyle = "#55504a";
+        ctx.strokeRect(wall.x,wall.y,wall.w,wall.h);
+    }
+
+    // Saída
+    ctx.fillStyle = collected >= 3 ? "#347044" : "#702222";
+    ctx.fillRect(exit.x-15,exit.y-20,30,40);
+
+    ctx.fillStyle = "white";
+    ctx.font = "12px Arial";
+    ctx.fillText("SAÍDA",exit.x-18,exit.y-30);
+
+    // Pistas
+    for (let clue of clues) {
+        if (clue.found) continue;
+
+        ctx.fillStyle = "#d4c16a";
+        ctx.beginPath();
+        ctx.arc(clue.x,clue.y,8,0,Math.PI*2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fff6b0";
+        ctx.beginPath();
+        ctx.arc(clue.x,clue.y,3,0,Math.PI*2);
+        ctx.fill();
+    }
+
+    // Monstro
+    ctx.fillStyle = "#080808";
+    ctx.beginPath();
+    ctx.ellipse(
+        monster.x,
+        monster.y,
+        monster.radius,
+        monster.radius*1.5,
+        0,0,Math.PI*2
+    );
+    ctx.fill();
+
+    ctx.strokeStyle = "#7a2020";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(
+        monster.x-5,
+        monster.y-5,
+        3,0,Math.PI*2
+    );
+    ctx.arc(
+        monster.x+5,
+        monster.y-5,
+        3,0,Math.PI*2
+    );
+    ctx.stroke();
+
+    // Jogador
+    ctx.fillStyle = "#c8c8c8";
+    ctx.beginPath();
+    ctx.arc(player.x,player.y,player.radius,0,Math.PI*2);
+    ctx.fill();
+}
+
+function drawDarkness() {
+    octx.globalCompositeOperation = "source-over";
+    octx.clearRect(0,0,W,H);
+
+    octx.fillStyle = "rgba(0,0,0,0.94)";
+    octx.fillRect(0,0,W,H);
+
+    octx.globalCompositeOperation = "destination-out";
+
+    let radius = flashlight && battery > 0 ? 190 : 65;
+
+    if (sanity < 30) radius *= 0.75;
+
+    const gradient = octx.createRadialGradient(
+        player.x,player.y,10,
+        player.x,player.y,radius
+    );
+
+    gradient.addColorStop(0,"rgba(0,0,0,1)");
+    gradient.addColorStop(0.65,"rgba(0,0,0,0.85)");
+    gradient.addColorStop(1,"rgba(0,0,0,0)");
+
+    octx.fillStyle = gradient;
+    octx.beginPath();
+    octx.arc(player.x,player.y,radius,0,Math.PI*2);
+    octx.fill();
+
+    // A lanterna ilumina na direção do mouse
+    if (flashlight && battery > 0) {
+        const angle = Math.atan2(
+            mouse.y-player.y,
+            mouse.x-player.x
+        );
+
+        octx.save();
+        octx.translate(player.x,player.y);
+        octx.rotate(angle);
+
+        const beam = octx.createRadialGradient(
+            0,0,15,
+            0,0,350
+        );
+
+        beam.addColorStop(0,"rgba(0,0,0,0.85)");
+        beam.addColorStop(1,"rgba(0,0,0,0)");
+
+        octx.fillStyle = beam;
+        octx.beginPath();
+        octx.moveTo(0,0);
+        octx.arc(0,0,350,-0.38,0.38);
+        octx.closePath();
+        octx.fill();
+
+        octx.restore();
+    }
+
+    ctx.drawImage(darknessOverlay,0,0);
+}
+
+function draw() {
+    drawWorld();
+    drawDarkness();
+
+    // Efeito de pânico
+    if (sanity < 30) {
+        ctx.fillStyle = `rgba(90,0,0,${(30-sanity)/200})`;
+        ctx.fillRect(0,0,W,H);
+    }
+
+    // Instrução visual
+    ctx.fillStyle = "white";
+    ctx.font = "14px Arial";
+    ctx.fillText("WASD: mover | E: interagir | F: lanterna",20,H-20);
+}
+
+function loop() {
+    if (!gameRunning) return;
+
+    update();
+    draw();
+
+    requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
