@@ -1,8 +1,10 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080909">
 <title>O Que Espreita no Escuro</title>
 
 <style>
@@ -12,19 +14,17 @@
 
 body {
     margin: 0;
+    overflow: hidden;
     background: #050606;
     color: white;
     font-family: Arial, sans-serif;
-    overflow: hidden;
-    user-select: none;
 }
 
-#game {
+canvas {
     display: block;
     width: 100vw;
     height: 100vh;
-    background: #101313;
-    cursor: crosshair;
+    background: #111;
 }
 
 #hud {
@@ -32,79 +32,91 @@ body {
     top: 15px;
     left: 15px;
     z-index: 2;
-    background: #000b;
-    padding: 15px;
+    width: 210px;
+    padding: 14px;
+    background: rgba(0,0,0,.85);
     border: 1px solid #555;
-    border-radius: 8px;
-    min-width: 190px;
-    pointer-events: none;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+#hud h3 {
+    margin: 0 0 12px;
+    color: #b44;
+    font-size: 14px;
 }
 
 .bar {
-    height: 10px;
-    width: 160px;
-    background: #333;
+    height: 9px;
+    width: 100%;
     margin: 5px 0 12px;
-    border-radius: 5px;
+    background: #333;
+    border-radius: 10px;
     overflow: hidden;
 }
 
 .fill {
     height: 100%;
     width: 100%;
-    transition: width .2s;
+    transition: width .15s;
 }
 
-#battery { background: #d6c66b; }
-#sanity { background: #8b3434; }
+#battery { background: #c9b76a; }
+#sanity { background: #a33; }
+
+#objective {
+    color: #e0cf91;
+    font-weight: bold;
+}
 
 #message {
     position: fixed;
     bottom: 25px;
     left: 50%;
     transform: translateX(-50%);
-    background: #000c;
-    padding: 12px 22px;
-    border: 1px solid #555;
-    text-align: center;
-    border-radius: 5px;
     z-index: 3;
-    min-width: 250px;
-    pointer-events: none;
+    padding: 12px 20px;
+    width: max-content;
+    max-width: 90%;
+    background: rgba(0,0,0,.85);
+    border: 1px solid #555;
+    border-radius: 5px;
+    text-align: center;
+    font-size: 14px;
 }
 
 #screen {
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,.94);
+    z-index: 10;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     text-align: center;
     padding: 20px;
-    z-index: 10;
+    background: rgba(0,0,0,.96);
 }
 
 #screen h1 {
-    font-size: clamp(30px, 6vw, 65px);
     color: #a52c2c;
+    font-size: clamp(28px, 6vw, 58px);
     text-shadow: 0 0 20px #700;
 }
 
 #screen p {
-    max-width: 550px;
-    line-height: 1.7;
+    max-width: 540px;
     color: #ccc;
+    line-height: 1.7;
 }
 
 button {
-    padding: 14px 35px;
+    padding: 14px 32px;
     margin-top: 15px;
-    background: #791e1e;
-    color: white;
+    background: #741d1d;
     border: 1px solid #a44;
-    font-size: 17px;
+    color: white;
+    font-size: 16px;
     cursor: pointer;
 }
 
@@ -112,8 +124,36 @@ button:hover {
     background: #a32c2c;
 }
 
-#objective {
-    color: #d3c48a;
+#controls {
+    position: fixed;
+    right: 15px;
+    top: 15px;
+    z-index: 2;
+    padding: 12px;
+    background: rgba(0,0,0,.75);
+    color: #bbb;
+    font-size: 12px;
+    line-height: 1.7;
+    border: 1px solid #444;
+}
+
+@media(max-width:600px) {
+    #hud {
+        width: 160px;
+        padding: 9px;
+        font-size: 11px;
+    }
+
+    #controls {
+        top: auto;
+        bottom: 75px;
+        right: 8px;
+        font-size: 10px;
+    }
+
+    #message {
+        bottom: 10px;
+    }
 }
 </style>
 </head>
@@ -123,19 +163,38 @@ button:hover {
 <canvas id="game" width="900" height="600"></canvas>
 
 <div id="hud">
-    <strong>O QUE ESPREITA NO ESCURO</strong>
-    <p>Bateria</p>
-    <div class="bar"><div id="battery" class="fill"></div></div>
-    <p>Sanidade</p>
-    <div class="bar"><div id="sanity" class="fill"></div></div>
+    <h3>O QUE ESPREITA NO ESCURO</h3>
+
+    <span>Bateria da lanterna</span>
+    <div class="bar">
+        <div id="battery" class="fill"></div>
+    </div>
+
+    <span>Sanidade</span>
+    <div class="bar">
+        <div id="sanity" class="fill"></div>
+    </div>
+
     <p id="objective">Pistas: 0/3</p>
-    <small id="lightStatus">Lanterna ligada</small>
+    <span id="lightStatus">Lanterna ligada</span>
 </div>
 
-<div id="message">Encontre as pistas. Não confie nas sombras.</div>
+<div id="controls">
+    <b>CONTROLES</b><br>
+    WASD - Movimentar<br>
+    Mouse - Direcionar luz<br>
+    F - Lanterna<br>
+    E - Interagir<br>
+    SHIFT - Correr
+</div>
+
+<div id="message">
+    Encontre as pistas. Não confie nas sombras.
+</div>
 
 <div id="screen">
     <h1>O QUE ESPREITA NO ESCURO</h1>
+
     <p>
         Você acordou em uma casa abandonada.
         Existem três pistas escondidas pelo local.
@@ -144,19 +203,29 @@ button:hover {
     </p>
 
     <p>
-        <b>WASD:</b> movimentar<br>
-        <b>MOUSE:</b> direcionar a lanterna<br>
-        <b>F:</b> ligar/desligar lanterna<br>
-        <b>E:</b> interagir<br>
-        <b>SHIFT:</b> correr
+        <b>OBJETIVO:</b><br>
+        Encontre as três pistas e alcance a saída.<br>
+        Preserve sua sanidade e tome cuidado com o Observador.
     </p>
 
     <button id="startButton">INICIAR JOGO</button>
 </div>
 
 <script>
+"use strict";
+
+// ======================================
+// CONFIGURAÇÕES
+// ======================================
+
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
+
+const W = 900;
+const H = 600;
+const TILE = 30;
+const COLS = W / TILE;
+const ROWS = H / TILE;
 
 const batteryBar = document.getElementById("battery");
 const sanityBar = document.getElementById("sanity");
@@ -165,150 +234,307 @@ const lightStatus = document.getElementById("lightStatus");
 const message = document.getElementById("message");
 const screen = document.getElementById("screen");
 
-const W = canvas.width;
-const H = canvas.height;
+const lightCanvas = document.createElement("canvas");
+lightCanvas.width = W;
+lightCanvas.height = H;
+const lightCtx = lightCanvas.getContext("2d");
 
-// Canvas auxiliar criado uma única vez para melhor desempenho
-const darknessOverlay = document.createElement("canvas");
-darknessOverlay.width = W;
-darknessOverlay.height = H;
-const octx = darknessOverlay.getContext("2d");
+let running = false;
+let animationId = null;
+let frame = 0;
 
-let gameRunning = false;
 let keys = {};
-let mouse = {x: 450, y: 300};
-let collected = 0;
+let mouse = { x: 450, y: 300 };
+
 let battery = 100;
 let sanity = 100;
+let collected = 0;
 let flashlight = true;
-let gameTime = 0;
+
+let messageTimer = 0;
+
+// ======================================
+// PERSONAGEM
+// ======================================
 
 const player = {
-    x: 100,
-    y: 100,
-    radius: 12,
-    speed: 2.4
+    x: 90,
+    y: 90,
+    radius: 11,
+    speed: 2.5
 };
+
+// ======================================
+// ENTIDADE
+// ======================================
 
 const monster = {
-    x: 790,
-    y: 490,
-    radius: 17,
-    speed: 0.9
+    x: 810,
+    y: 510,
+    radius: 13,
+    speed: 1.05,
+    path: [],
+    pathTimer: 0
 };
+
+// ======================================
+// MAPA
+// ======================================
+
+// Paredes com passagens entre os cômodos.
 
 const walls = [
-    {x:180,y:0,w:20,h:180},
-    {x:180,y:270,w:20,h:330},
-    {x:350,y:100,w:20,h:300},
-    {x:350,y:480,w:20,h:120},
-    {x:520,y:0,w:20,h:230},
-    {x:520,y:320,w:20,h:280},
-    {x:680,y:130,w:20,h:340},
-    {x:180,y:180,w:170,h:20},
-    {x:370,y:400,w:150,h:20},
-    {x:540,y:230,w:140,h:20}
+    {x:210, y:0, w:30, h:180},
+    {x:210, y:240, w:30, h:360},
+
+    {x:390, y:0, w:30, h:360},
+    {x:390, y:420, w:30, h:180},
+
+    {x:570, y:0, w:30, h:180},
+    {x:570, y:240, w:30, h:360},
+
+    {x:750, y:0, w:30, h:360},
+    {x:750, y:420, w:30, h:180}
 ];
 
-let clues = [
-    {x:280,y:90,found:false},
-    {x:450,y:500,found:false},
-    {x:770,y:90,found:false}
-];
+// ======================================
+// PISTAS
+// ======================================
+
+let clues = [];
+
+function resetClues() {
+    clues = [
+        {x:300, y:90, found:false},
+        {x:480, y:510, found:false},
+        {x:840, y:90, found:false}
+    ];
+}
+
+// ======================================
+// SAÍDA
+// ======================================
 
 const exit = {
-    x: 850,
-    y: 550,
-    radius: 25
+    x:840,
+    y:540,
+    radius:22
 };
 
-function resetGame() {
-    player.x = 100;
-    player.y = 100;
-
-    monster.x = 790;
-    monster.y = 490;
-
-    battery = 100;
-    sanity = 100;
-    collected = 0;
-    flashlight = true;
-    gameTime = 0;
-    keys = {};
-
-    clues.forEach(c => c.found = false);
-
-    updateHUD();
-}
-
-function updateHUD() {
-    batteryBar.style.width = battery + "%";
-    sanityBar.style.width = sanity + "%";
-
-    objective.innerText = "Pistas: " + collected + "/3";
-
-    lightStatus.innerText = flashlight && battery > 0
-        ? "Lanterna ligada"
-        : "Lanterna desligada";
-}
-
-function showMessage(text) {
-    message.innerText = text;
-}
+// ======================================
+// UTILITÁRIOS
+// ======================================
 
 function distance(a,b) {
     return Math.hypot(a.x-b.x,a.y-b.y);
 }
 
+function showMessage(text, duration=180) {
+    message.innerText = text;
+    messageTimer = duration;
+}
+
+function updateHUD() {
+    battery = Math.max(0, Math.min(100, battery));
+    sanity = Math.max(0, Math.min(100, sanity));
+
+    batteryBar.style.width = battery + "%";
+    sanityBar.style.width = sanity + "%";
+
+    objective.innerText = "Pistas: " + collected + "/3";
+
+    lightStatus.innerText =
+        flashlight && battery > 0
+        ? "Lanterna ligada"
+        : "Lanterna desligada";
+}
+
+// ======================================
+// COLISÃO
+// ======================================
+
+function circleRectCollision(x,y,r,rect) {
+    const nearestX = Math.max(
+        rect.x,
+        Math.min(x, rect.x + rect.w)
+    );
+
+    const nearestY = Math.max(
+        rect.y,
+        Math.min(y, rect.y + rect.h)
+    );
+
+    const dx = x-nearestX;
+    const dy = y-nearestY;
+
+    return dx*dx + dy*dy < r*r;
+}
+
 function collides(x,y,r) {
-    if (x-r < 10 || x+r > W-10 || y-r < 10 || y+r > H-10) {
+    if (
+        x-r < 0 ||
+        x+r > W ||
+        y-r < 0 ||
+        y+r > H
+    ) {
         return true;
     }
 
     return walls.some(w =>
-        x+r > w.x &&
-        x-r < w.x+w.w &&
-        y+r > w.y &&
-        y-r < w.y+w.h
+        circleRectCollision(x,y,r,w)
     );
 }
 
-function moveEntity(entity, dx, dy) {
-    let movedX = false;
-    let movedY = false;
-
-    if (!collides(entity.x+dx, entity.y, entity.radius)) {
+function moveEntity(entity,dx,dy) {
+    if (!collides(entity.x+dx,entity.y,entity.radius)) {
         entity.x += dx;
-        movedX = true;
     }
 
-    if (!collides(entity.x, entity.y+dy, entity.radius)) {
+    if (!collides(entity.x,entity.y+dy,entity.radius)) {
         entity.y += dy;
-        movedY = true;
+    }
+}
+
+// ======================================
+// CAMINHO DA ENTIDADE
+// ======================================
+
+function cellOf(x,y) {
+    return {
+        x: Math.floor(x/TILE),
+        y: Math.floor(y/TILE)
+    };
+}
+
+function cellCenter(x,y) {
+    return {
+        x: x*TILE + TILE/2,
+        y: y*TILE + TILE/2
+    };
+}
+
+function isWalkable(x,y) {
+    if (
+        x < 0 || x >= COLS ||
+        y < 0 || y >= ROWS
+    ) {
+        return false;
     }
 
-    return { movedX, movedY };
+    const center = cellCenter(x,y);
+
+    return !collides(center.x,center.y,11);
 }
 
-function startGame() {
-    resetGame();
-    gameRunning = true;
-    screen.style.display = "none";
-    showMessage("Encontre as três pistas.");
-    requestAnimationFrame(loop);
+function findPath(startX,startY,targetX,targetY) {
+    const start = cellOf(startX,startY);
+    const target = cellOf(targetX,targetY);
+
+    if (
+        !isWalkable(start.x,start.y) ||
+        !isWalkable(target.x,target.y)
+    ) {
+        return [];
+    }
+
+    const queue = [start];
+    const visited = new Set();
+    const previous = new Map();
+
+    const key = (x,y) => x + "," + y;
+
+    visited.add(key(start.x,start.y));
+
+    const directions = [
+        [1,0],[-1,0],[0,1],[0,-1]
+    ];
+
+    while (queue.length > 0) {
+        const current = queue.shift();
+
+        if (
+            current.x === target.x &&
+            current.y === target.y
+        ) {
+            break;
+        }
+
+        for (const [dx,dy] of directions) {
+            const nx = current.x+dx;
+            const ny = current.y+dy;
+            const k = key(nx,ny);
+
+            if (!isWalkable(nx,ny) || visited.has(k)) {
+                continue;
+            }
+
+            visited.add(k);
+            previous.set(k,current);
+            queue.push({x:nx,y:ny});
+        }
+    }
+
+    const targetKey = key(target.x,target.y);
+
+    if (!visited.has(targetKey)) {
+        return [];
+    }
+
+    const path = [];
+    let current = target;
+
+    while (
+        current.x !== start.x ||
+        current.y !== start.y
+    ) {
+        path.unshift(current);
+
+        const parent = previous.get(
+            key(current.x,current.y)
+        );
+
+        if (!parent) break;
+
+        current = parent;
+    }
+
+    return path;
 }
 
-document.getElementById("startButton").onclick = startGame;
+// ======================================
+// CONTROLES
+// ======================================
 
 document.addEventListener("keydown", e => {
-    keys[e.key.toLowerCase()] = true;
+    const key = e.key.toLowerCase();
 
-    if (e.key.toLowerCase() === "f" && gameRunning) {
-        flashlight = !flashlight && battery > 0;
+    if ([
+        "w","a","s","d","shift"," "
+    ].includes(key)) {
+        e.preventDefault();
+    }
+
+    keys[key] = true;
+
+    if (!running || e.repeat) return;
+
+    if (key === "f") {
+        if (battery > 0) {
+            flashlight = !flashlight;
+
+            showMessage(
+                flashlight
+                ? "Lanterna ligada."
+                : "Você apagou a lanterna."
+            );
+        } else {
+            showMessage("A bateria acabou.");
+        }
+
         updateHUD();
     }
 
-    if (e.key.toLowerCase() === "e" && gameRunning) {
+    if (key === "e") {
         interact();
     }
 });
@@ -317,23 +543,38 @@ document.addEventListener("keyup", e => {
     keys[e.key.toLowerCase()] = false;
 });
 
+window.addEventListener("blur", () => {
+    keys = {};
+});
+
 canvas.addEventListener("mousemove", e => {
     const rect = canvas.getBoundingClientRect();
 
-    mouse.x = (e.clientX - rect.left) * W / rect.width;
-    mouse.y = (e.clientY - rect.top) * H / rect.height;
+    mouse.x = (e.clientX-rect.left)*W/rect.width;
+    mouse.y = (e.clientY-rect.top)*H/rect.height;
 });
 
+// ======================================
+// INTERAÇÃO
+// ======================================
+
 function interact() {
-    for (let clue of clues) {
-        if (!clue.found && distance(player, clue) < 45) {
+    for (const clue of clues) {
+        if (
+            !clue.found &&
+            distance(player,clue) < 45
+        ) {
             clue.found = true;
             collected++;
 
-            showMessage("Você encontrou uma pista misteriosa...");
+            showMessage(
+                "Você encontrou uma pista. Algo está observando você..."
+            );
 
             if (collected === 3) {
-                showMessage("Todas as pistas encontradas! Encontre a saída.");
+                showMessage(
+                    "Todas as pistas encontradas! Encontre a saída."
+                );
             }
 
             updateHUD();
@@ -341,234 +582,423 @@ function interact() {
         }
     }
 
-    if (distance(player, exit) < 55) {
+    if (distance(player,exit) < 55) {
         if (collected >= 3) {
             winGame();
         } else {
-            showMessage("A saída está trancada. Encontre as 3 pistas!");
+            showMessage(
+                "A saída está trancada. Encontre as três pistas!"
+            );
         }
 
         return;
     }
 
-    showMessage("Não há nada para interagir aqui.");
+    showMessage("Não existe nada para interagir aqui.");
 }
 
+// ======================================
+// VITÓRIA E DERROTA
+// ======================================
+
 function winGame() {
-    gameRunning = false;
+    running = false;
+    cancelAnimationFrame(animationId);
 
     screen.style.display = "flex";
+
     screen.innerHTML = `
         <h1>VOCÊ ESCAPOU</h1>
+
         <p>
             Você encontrou as pistas e conseguiu sair da casa.
             Mas, ao olhar para trás, percebeu uma silhueta
             parada na janela.
         </p>
-        <p>Será que você realmente escapou?</p>
-        <button id="restartBtn">JOGAR NOVAMENTE</button>
+
+        <p>
+            Será que você realmente escapou?
+        </p>
+
+        <button onclick="location.reload()">
+            JOGAR NOVAMENTE
+        </button>
     `;
-    document.getElementById("restartBtn").onclick = startGame;
 }
 
 function loseGame() {
-    gameRunning = false;
+    running = false;
+    cancelAnimationFrame(animationId);
 
     screen.style.display = "flex";
+
     screen.innerHTML = `
         <h1>O OBSERVADOR ENCONTROU VOCÊ</h1>
+
         <p>
             A escuridão tomou conta da casa.
             Sua investigação terminou.
         </p>
-        <button id="restartBtn">TENTAR NOVAMENTE</button>
+
+        <button onclick="location.reload()">
+            TENTAR NOVAMENTE
+        </button>
     `;
-    document.getElementById("restartBtn").onclick = startGame;
 }
 
-function update() {
-    gameTime++;
+// ======================================
+// ATUALIZAÇÃO DO JOGADOR
+// ======================================
 
+function updatePlayer() {
     let dx = 0;
     let dy = 0;
 
-    let speed = keys["shift"] ? 3.8 : player.speed;
-
-    if (keys["w"] || keys["arrowup"]) dy--;
-    if (keys["s"] || keys["arrowdown"]) dy++;
-    if (keys["a"] || keys["arrowleft"]) dx--;
-    if (keys["d"] || keys["arrowright"]) dx++;
+    if (keys["w"]) dy--;
+    if (keys["s"]) dy++;
+    if (keys["a"]) dx--;
+    if (keys["d"]) dx++;
 
     const length = Math.hypot(dx,dy);
 
-    if (length > 0) {
-        dx = dx/length*speed;
-        dy = dy/length*speed;
+    if (length === 0) return;
 
-        moveEntity(player,dx,dy);
-    }
+    dx /= length;
+    dy /= length;
 
-    // Bateria da lanterna
+    const speed = keys["shift"] ? 3.8 : player.speed;
+
+    moveEntity(
+        player,
+        dx*speed,
+        dy*speed
+    );
+}
+
+// ======================================
+// ATUALIZAÇÃO DA LANTERNA
+// ======================================
+
+function updateFlashlight() {
     if (flashlight && battery > 0) {
-        battery -= 0.025;
+        battery -= 0.018;
 
         if (battery <= 0) {
             battery = 0;
             flashlight = false;
-            showMessage("A bateria da lanterna acabou!");
+
+            showMessage(
+                "A bateria da lanterna acabou!"
+            );
         }
     }
+}
 
-    // Sanidade
-    if (!flashlight) {
-        sanity -= 0.045;
+// ======================================
+// SANIDADE
+// ======================================
+
+function updateSanity() {
+    if (flashlight && battery > 0) {
+        sanity += 0.005;
     } else {
-        sanity -= 0.008;
-    }
-
-    if (sanity < 0) sanity = 0;
-
-    // O Observador segue o jogador e contorna paredes
-    let mx = player.x - monster.x;
-    let my = player.y - monster.y;
-    let md = Math.hypot(mx,my);
-
-    let monsterSpeed = monster.speed;
-
-    if (battery <= 0 || sanity < 35) {
-        monsterSpeed = 1.3;
-    }
-
-    if (md > 0) {
-        const vx = (mx / md) * monsterSpeed;
-        const vy = (my / md) * monsterSpeed;
-        const result = moveEntity(monster, vx, vy);
-
-        // Desvia caso bata em uma parede
-        if (!result.movedX && Math.abs(vy) < monsterSpeed * 0.5) {
-            moveEntity(monster, 0, monster.y < H / 2 ? monsterSpeed : -monsterSpeed);
-        }
-        if (!result.movedY && Math.abs(vx) < monsterSpeed * 0.5) {
-            moveEntity(monster, monster.x < W / 2 ? monsterSpeed : -monsterSpeed, 0);
-        }
-    }
-
-    // A proximidade da entidade aumenta o pânico
-    if (md < 170) {
         sanity -= 0.035;
     }
 
-    // Derrota
-    if (distance(player,monster) < player.radius + monster.radius) {
-        loseGame();
-        return;
+    if (distance(player,monster) < 190) {
+        sanity -= 0.035;
     }
+
+    sanity = Math.max(0,Math.min(100,sanity));
+}
+
+// ======================================
+// ATUALIZAÇÃO DO MONSTRO
+// ======================================
+
+function updateMonster() {
+    monster.pathTimer++;
+
+    if (monster.pathTimer >= 12) {
+        monster.path = findPath(
+            monster.x,
+            monster.y,
+            player.x,
+            player.y
+        );
+
+        monster.pathTimer = 0;
+    }
+
+    if (monster.path.length > 0) {
+        const next = cellCenter(
+            monster.path[0].x,
+            monster.path[0].y
+        );
+
+        const dx = next.x-monster.x;
+        const dy = next.y-monster.y;
+        const d = Math.hypot(dx,dy);
+
+        if (d > 3) {
+            let speed = monster.speed;
+
+            if (sanity < 30) {
+                speed = 1.35;
+            }
+
+            moveEntity(
+                monster,
+                dx/d*speed,
+                dy/d*speed
+            );
+        } else {
+            monster.path.shift();
+        }
+    }
+
+    if (distance(player,monster) < 26) {
+        loseGame();
+    }
+}
+
+// ======================================
+// EVENTOS ALEATÓRIOS
+// ======================================
+
+function randomEvents() {
+    if (frame % 700 !== 0) return;
+
+    const events = [
+        "Você escutou um ruído no corredor...",
+        "Uma porta parece ter se movimentado.",
+        "Você sente que alguém está observando.",
+        "Um sussurro distante chama sua atenção.",
+        "O silêncio parece ainda mais estranho."
+    ];
+
+    if (Math.random() < 0.7) {
+        showMessage(
+            events[Math.floor(Math.random()*events.length)],
+            180
+        );
+    }
+}
+
+// ======================================
+// ATUALIZAÇÃO GERAL
+// ======================================
+
+function update() {
+    frame++;
+
+    if (messageTimer > 0) {
+        messageTimer--;
+
+        if (messageTimer === 0) {
+            message.innerText =
+                "Encontre as pistas. Não confie nas sombras.";
+        }
+    }
+
+    updatePlayer();
+    updateFlashlight();
+    updateSanity();
+    updateMonster();
+    randomEvents();
 
     updateHUD();
 }
+
+// ======================================
+// DESENHO DO CENÁRIO
+// ======================================
 
 function drawWorld() {
     ctx.fillStyle = "#252522";
     ctx.fillRect(0,0,W,H);
 
     // Chão
-    ctx.fillStyle = "#34332e";
-    ctx.fillRect(10,10,W-20,H-20);
+    ctx.fillStyle = "#393832";
+    ctx.fillRect(0,0,W,H);
+
+    // Detalhes do piso
+    ctx.strokeStyle = "rgba(0,0,0,.12)";
+    ctx.lineWidth = 1;
+
+    for (let x=0; x<W; x+=60) {
+        ctx.beginPath();
+        ctx.moveTo(x,0);
+        ctx.lineTo(x,H);
+        ctx.stroke();
+    }
+
+    for (let y=0; y<H; y+=60) {
+        ctx.beginPath();
+        ctx.moveTo(0,y);
+        ctx.lineTo(W,y);
+        ctx.stroke();
+    }
 
     // Paredes
-    for (let wall of walls) {
+    for (const wall of walls) {
         ctx.fillStyle = "#090a0a";
-        ctx.fillRect(wall.x,wall.y,wall.w,wall.h);
+        ctx.fillRect(
+            wall.x,
+            wall.y,
+            wall.w,
+            wall.h
+        );
 
-        ctx.strokeStyle = "#55504a";
-        ctx.strokeRect(wall.x,wall.y,wall.w,wall.h);
+        ctx.strokeStyle = "#57514b";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(
+            wall.x,
+            wall.y,
+            wall.w,
+            wall.h
+        );
     }
 
     // Saída
-    ctx.fillStyle = collected >= 3 ? "#347044" : "#702222";
-    ctx.fillRect(exit.x-15,exit.y-20,30,40);
+    ctx.fillStyle = collected >= 3
+        ? "#347044"
+        : "#702222";
 
-    ctx.fillStyle = "white";
+    ctx.fillRect(
+        exit.x-14,
+        exit.y-20,
+        28,
+        40
+    );
+
+    ctx.fillStyle = "#fff";
     ctx.font = "12px Arial";
-    ctx.fillText("SAÍDA",exit.x-18,exit.y-30);
+    ctx.fillText(
+        "SAÍDA",
+        exit.x-18,
+        exit.y-28
+    );
 
     // Pistas
-    for (let clue of clues) {
+    for (const clue of clues) {
         if (clue.found) continue;
 
-        ctx.fillStyle = "#d4c16a";
+        ctx.fillStyle = "#d6c16a";
+
         ctx.beginPath();
-        ctx.arc(clue.x,clue.y,8,0,Math.PI*2);
+        ctx.arc(
+            clue.x,
+            clue.y,
+            8,
+            0,
+            Math.PI*2
+        );
         ctx.fill();
 
-        ctx.fillStyle = "#fff6b0";
+        ctx.fillStyle = "#fff4b0";
+
         ctx.beginPath();
-        ctx.arc(clue.x,clue.y,3,0,Math.PI*2);
+        ctx.arc(
+            clue.x,
+            clue.y,
+            3,
+            0,
+            Math.PI*2
+        );
         ctx.fill();
     }
 
-    // Monstro
+    // Observador
     ctx.fillStyle = "#080808";
+
     ctx.beginPath();
     ctx.ellipse(
         monster.x,
         monster.y,
         monster.radius,
         monster.radius*1.5,
-        0,0,Math.PI*2
+        0,
+        0,
+        Math.PI*2
     );
     ctx.fill();
 
-    ctx.strokeStyle = "#7a2020";
-    ctx.lineWidth = 2;
+    ctx.fillStyle = "#a22";
+
     ctx.beginPath();
     ctx.arc(
         monster.x-5,
-        monster.y-5,
-        3,0,Math.PI*2
+        monster.y-6,
+        2,
+        0,
+        Math.PI*2
     );
+
     ctx.arc(
         monster.x+5,
-        monster.y-5,
-        3,0,Math.PI*2
+        monster.y-6,
+        2,
+        0,
+        Math.PI*2
     );
-    ctx.stroke();
+
+    ctx.fill();
 
     // Jogador
-    ctx.fillStyle = "#c8c8c8";
+    ctx.fillStyle = "#d0d0d0";
+
     ctx.beginPath();
-    ctx.arc(player.x,player.y,player.radius,0,Math.PI*2);
+    ctx.arc(
+        player.x,
+        player.y,
+        player.radius,
+        0,
+        Math.PI*2
+    );
     ctx.fill();
 }
 
+// ======================================
+// SISTEMA DE ILUMINAÇÃO
+// ======================================
+
 function drawDarkness() {
-    octx.globalCompositeOperation = "source-over";
+    const octx = lightCtx;
+
     octx.clearRect(0,0,W,H);
 
-    octx.fillStyle = "rgba(0,0,0,0.94)";
+    octx.fillStyle = "rgba(0,0,0,0.96)";
     octx.fillRect(0,0,W,H);
 
     octx.globalCompositeOperation = "destination-out";
 
-    let radius = flashlight && battery > 0 ? 190 : 65;
-
-    if (sanity < 30) radius *= 0.75;
-
-    const gradient = octx.createRadialGradient(
-        player.x,player.y,10,
-        player.x,player.y,radius
+    // Pequena área de visão mesmo sem lanterna
+    const ambient = octx.createRadialGradient(
+        player.x,
+        player.y,
+        5,
+        player.x,
+        player.y,
+        48
     );
 
-    gradient.addColorStop(0,"rgba(0,0,0,1)");
-    gradient.addColorStop(0.65,"rgba(0,0,0,0.85)");
-    gradient.addColorStop(1,"rgba(0,0,0,0)");
+    ambient.addColorStop(0,"rgba(0,0,0,1)");
+    ambient.addColorStop(1,"rgba(0,0,0,0)");
 
-    octx.fillStyle = gradient;
+    octx.fillStyle = ambient;
+
     octx.beginPath();
-    octx.arc(player.x,player.y,radius,0,Math.PI*2);
+    octx.arc(
+        player.x,
+        player.y,
+        48,
+        0,
+        Math.PI*2
+    );
     octx.fill();
 
-    // A lanterna ilumina na direção do mouse
+    // Feixe direcional
     if (flashlight && battery > 0) {
         const angle = Math.atan2(
             mouse.y-player.y,
@@ -576,54 +1006,162 @@ function drawDarkness() {
         );
 
         octx.save();
-        octx.translate(player.x,player.y);
-        octx.rotate(angle);
 
-        const beam = octx.createRadialGradient(
-            0,0,15,
-            0,0,350
+        octx.beginPath();
+        octx.moveTo(player.x,player.y);
+
+        octx.arc(
+            player.x,
+            player.y,
+            340,
+            angle-0.42,
+            angle+0.42
         );
 
-        beam.addColorStop(0,"rgba(0,0,0,0.85)");
+        octx.closePath();
+        octx.clip();
+
+        const beam = octx.createRadialGradient(
+            player.x,
+            player.y,
+            15,
+            player.x,
+            player.y,
+            340
+        );
+
+        beam.addColorStop(0,"rgba(0,0,0,1)");
+        beam.addColorStop(.65,"rgba(0,0,0,.9)");
         beam.addColorStop(1,"rgba(0,0,0,0)");
 
         octx.fillStyle = beam;
+
         octx.beginPath();
-        octx.moveTo(0,0);
-        octx.arc(0,0,350,-0.38,0.38);
-        octx.closePath();
+        octx.arc(
+            player.x,
+            player.y,
+            340,
+            0,
+            Math.PI*2
+        );
         octx.fill();
 
         octx.restore();
     }
 
-    ctx.drawImage(darknessOverlay,0,0);
+    octx.globalCompositeOperation = "source-over";
+
+    ctx.drawImage(lightCanvas,0,0);
 }
 
-function draw() {
-    drawWorld();
-    drawDarkness();
+// ======================================
+// EFEITOS VISUAIS
+// ======================================
 
-    // Efeito de pânico
-    if (sanity < 30) {
-        ctx.fillStyle = `rgba(90,0,0,${(30-sanity)/200})`;
+function drawEffects() {
+    if (sanity < 35) {
+        const intensity = (35-sanity)/180;
+
+        ctx.fillStyle =
+            `rgba(100,0,0,${intensity})`;
+
         ctx.fillRect(0,0,W,H);
     }
 
-    // Instrução visual
-    ctx.fillStyle = "white";
-    ctx.font = "14px Arial";
-    ctx.fillText("WASD: mover | E: interagir | F: lanterna",20,H-20);
+    if (sanity < 20 && Math.random() < 0.04) {
+        ctx.fillStyle = "rgba(255,255,255,.04)";
+        ctx.fillRect(
+            0,
+            Math.random()*H,
+            W,
+            2
+        );
+    }
 }
+
+// ======================================
+// DESENHO FINAL
+// ======================================
+
+function draw() {
+    ctx.clearRect(0,0,W,H);
+
+    drawWorld();
+    drawDarkness();
+    drawEffects();
+
+    ctx.fillStyle = "#fff";
+    ctx.font = "13px Arial";
+
+    ctx.fillText(
+        "WASD: mover | E: interagir | F: lanterna",
+        20,
+        H-18
+    );
+}
+
+// ======================================
+// LOOP PRINCIPAL
+// ======================================
 
 function loop() {
-    if (!gameRunning) return;
+    if (!running) return;
 
     update();
+
+    if (!running) return;
+
     draw();
 
-    requestAnimationFrame(loop);
+    animationId = requestAnimationFrame(loop);
 }
+
+// ======================================
+// INICIAR E REINICIAR
+// ======================================
+
+function startGame() {
+    if (animationId) {
+        cancelAnimationFrame(animationId);
+    }
+
+    player.x = 90;
+    player.y = 90;
+
+    monster.x = 810;
+    monster.y = 510;
+    monster.path = [];
+    monster.pathTimer = 0;
+
+    battery = 100;
+    sanity = 100;
+    collected = 0;
+    flashlight = true;
+    frame = 0;
+    messageTimer = 0;
+
+    keys = {};
+
+    resetClues();
+    updateHUD();
+
+    screen.style.display = "none";
+    running = true;
+
+    showMessage("Encontre as três pistas.");
+
+    draw();
+    loop();
+}
+
+document.getElementById("startButton")
+    .addEventListener("click",startGame);
+
+// Estado inicial
+resetClues();
+updateHUD();
+
 </script>
 </body>
 </html>
+
